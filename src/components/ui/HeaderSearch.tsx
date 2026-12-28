@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Search, Store, X } from 'lucide-react';
+import { ArrowRight, Search, Sparkles, Store, X } from 'lucide-react';
 import type { ProductItem, VendorPublicSummary } from '../../shared/types';
 import { useRouter } from '../../context/RouterContext';
+import { AiSearchPanel } from './AiSearchPanel';
 
 type SearchMode = 'products' | 'vendors';
 
@@ -39,6 +40,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ variant = 'inline', 
   const [vendors, setVendors] = useState<VendorPublicSummary[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -211,25 +213,43 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ variant = 'inline', 
           </button>
         </div>
         <form onSubmit={handleSubmit} className="p-4 border-b border-[var(--color-line)] relative">
-          <div className="relative">
-            <Search className="w-4 h-4 text-[var(--color-wood)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
-            <input
-              ref={inputRef}
-              type="search"
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setOpen(true);
-              }}
-              placeholder={mode === 'products' ? 'Perceuse, vis, colle...' : 'Nom de la boutique, commune...'}
-              className="w-full pl-10 pr-4 py-3 rounded-[var(--radius-s)] border border-[var(--color-line)] bg-[var(--color-cream)] text-base text-[var(--color-ink)] placeholder:text-[var(--color-wood)]/70 min-h-[48px]"
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-[var(--color-wood)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
+              <input
+                ref={inputRef}
+                type="search"
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setOpen(true);
+                }}
+                placeholder={mode === 'products' ? 'Perceuse, vis, colle...' : 'Nom de la boutique, commune...'}
+                className="w-full pl-10 pr-4 py-3 rounded-[var(--radius-s)] border border-[var(--color-line)] bg-[var(--color-cream)] text-base text-[var(--color-ink)] placeholder:text-[var(--color-wood)]/70 min-h-[48px]"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setAiOpen(true)}
+              aria-label="Recherche assistée par IA"
+              title="Recherche assistée & comparateur de prix"
+              className="inline-flex items-center justify-center px-3 rounded-[var(--radius-s)] border border-[var(--color-gold)]/50 bg-[var(--color-gold)]/10 text-[var(--color-gold-deep)] hover:bg-[var(--color-gold)]/25 transition-colors min-h-[48px] shrink-0"
+            >
+              <Sparkles className="w-4.5 h-4.5" strokeWidth={1.5} />
+            </button>
           </div>
         </form>
         <div className="flex-1 overflow-y-auto relative">
           {loading && <p className="px-4 py-3 text-xs text-[var(--color-wood)]">Recherche…</p>}
           {resultsDropdown}
         </div>
+        <AiSearchPanel
+          open={aiOpen}
+          onClose={() => {
+            setAiOpen(false);
+            onDone?.();
+          }}
+        />
       </div>
     );
   }
@@ -249,10 +269,20 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ variant = 'inline', 
           }}
           placeholder={mode === 'products' ? 'Rechercher un outil, une vis...' : 'Rechercher une boutique...'}
           aria-label="Recherche produits ou boutiques"
-          className="w-full pl-9 pr-3 py-2 rounded-[var(--radius-s)] border border-[var(--color-line)] bg-[var(--color-cream)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-wood)]/70 min-h-[40px] focus:outline-none focus:border-[var(--color-gold-deep)]"
+          className="w-full pl-9 pr-9 py-2 rounded-[var(--radius-s)] border border-[var(--color-line)] bg-[var(--color-cream)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-wood)]/70 min-h-[40px] focus:outline-none focus:border-[var(--color-gold-deep)]"
         />
+        <button
+          type="button"
+          onClick={() => setAiOpen(true)}
+          aria-label="Recherche assistée par IA"
+          title="Recherche assistée & comparateur de prix"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-[var(--radius-s)] text-[var(--color-gold-deep)] hover:bg-[var(--color-gold)]/15 transition-colors"
+        >
+          <Sparkles className="w-4 h-4" strokeWidth={1.5} />
+        </button>
       </form>
       {resultsDropdown}
+      <AiSearchPanel open={aiOpen} onClose={() => setAiOpen(false)} />
     </div>
   );
 };

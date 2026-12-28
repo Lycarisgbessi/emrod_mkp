@@ -88,6 +88,14 @@ export const AdminRulesTab: React.FC<AdminRulesTabProps> = ({
           <label className="flex items-center gap-3 text-sm">
             <input
               type="checkbox"
+              checked={restrictions.aiSearchEnabled}
+              onChange={(e) => setRestrictions({ ...restrictions, aiSearchEnabled: e.target.checked })}
+            />
+            <span>Recherche assistée IA + comparateur de prix (nécessite la clé Grok)</span>
+          </label>
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
               checked={restrictions.allowExternalContactsInMessages}
               onChange={(e) =>
                 setRestrictions({

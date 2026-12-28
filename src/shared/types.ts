@@ -66,6 +66,8 @@ export interface CommercialRestrictionsConfig {
   bankTransferMinGnf: number;
   /** Invitations push automatiques (publication, stock, promo, panier abandonné). */
   marketingPushEnabled: boolean;
+  /** Recherche assistée IA + comparateur de prix (nécessite GROK_API_KEY). */
+  aiSearchEnabled: boolean;
 }
 
 export interface VendorBankDetails {

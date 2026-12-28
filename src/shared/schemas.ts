@@ -335,6 +335,12 @@ export const cartSnapshotSchema = z.object({
   itemCount: z.number().int().min(0).max(999),
 });
 
+// Requête de la recherche assistée IA (l'intention est analysée par le LLM,
+// les résultats restent calculés par le moteur de catalogue interne).
+export const aiQuerySchema = z.object({
+  query: z.string().trim().min(2, 'Décrivez ce que vous cherchez (2 caractères minimum).').max(500),
+});
+
 export const messageFlagSchema = z.object({
   reason: z.string().trim().min(2, 'Motif du signalement requis.').max(400),
 });
