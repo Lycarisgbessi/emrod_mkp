@@ -83,9 +83,11 @@ aiRouter.post(
       advice: '',
     };
     try {
+      const baseUrl = process.env.GROK_BASE_URL?.trim() || 'https://api.x.ai/v1';
+      if (!baseUrl.startsWith('https://')) throw new Error('GROK_BASE_URL doit être en https');
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), GROK_TIMEOUT_MS);
-      const grokRes = await fetch(`${process.env.GROK_BASE_URL || 'https://api.x.ai/v1'}/chat/completions`, {
+      const grokRes = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
         signal: controller.signal,
         headers: {
