@@ -525,6 +525,7 @@ export async function getCommercialRestrictions(): Promise<CommercialRestriction
     payoutsEnabled: true,
     defaultDepositPercent: 30,
     bankTransferMinGnf: 15000000,
+    marketingPushEnabled: true,
   };
   return {
     ...defaults,

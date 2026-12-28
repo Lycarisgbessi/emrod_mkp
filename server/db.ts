@@ -554,6 +554,17 @@ async function runMigrations(): Promise<void> {
   await ensureColumn('payments', 'fees_gnf', 'INTEGER NOT NULL DEFAULT 0');
   await ensureColumn('payments', 'received_amount_gnf', 'INTEGER NOT NULL DEFAULT 0');
 
+  // Relance panier abandonné : abonnement push ↔ panier anonyme
+  await ensureColumn('push_subscriptions', 'cart_id', "TEXT NOT NULL DEFAULT ''");
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS cart_snapshots (
+      cart_id TEXT PRIMARY KEY,
+      items_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      reminded_at TEXT
+    );
+  `);
+
   // Secondary indexes for the hot read paths (catalog, dashboards, order tracking).
   // Without them every JOIN/GROUP BY on these foreign keys degenerates into full scans.
   await db.exec(`
@@ -2130,7 +2141,7 @@ async function migrateCatalogV2(): Promise<void> {
   console.log('[db] Migration catalog v2 appliquée : catalogue outils & quincaillerie en place.');
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /**
  * Boot résilient : les connexions TLS longues vers Neon peuvent être coupées

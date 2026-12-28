@@ -8,6 +8,7 @@ import { paymentsRouter } from './routes/payments';
 import { authRouter } from './routes/auth';
 import { vendorRouter } from './routes/vendor';
 import { adminRouter } from './routes/admin';
+import { cronRouter } from './routes/cron';
 
 /**
  * Persists issued session tokens (jti) so the admin Security tab can list
@@ -50,6 +51,7 @@ export function createApiRouter(): Router {
   api.use(paymentsRouter);
   api.use(vendorRouter);
   api.use(adminRouter);
+  api.use(cronRouter);
 
   return api;
 }

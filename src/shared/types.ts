@@ -64,6 +64,8 @@ export interface CommercialRestrictionsConfig {
   payoutsEnabled: boolean;
   defaultDepositPercent: number;
   bankTransferMinGnf: number;
+  /** Invitations push automatiques (publication, stock, promo, panier abandonné). */
+  marketingPushEnabled: boolean;
 }
 
 export interface VendorBankDetails {

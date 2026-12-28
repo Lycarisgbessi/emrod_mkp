@@ -101,6 +101,13 @@ export const AlertsPreferencesPage: React.FC = () => {
           region,
           frequency,
           emailFallback,
+          cartId: (() => {
+            try {
+              return localStorage.getItem('emrod_cart_id_v1') || undefined;
+            } catch {
+              return undefined;
+            }
+          })(),
         }),
       });
       setSubscribed(true);

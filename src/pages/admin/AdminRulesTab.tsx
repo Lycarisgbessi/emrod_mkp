@@ -78,6 +78,16 @@ export const AdminRulesTab: React.FC<AdminRulesTabProps> = ({
           <label className="flex items-center gap-3 text-sm">
             <input
               type="checkbox"
+              checked={restrictions.marketingPushEnabled}
+              onChange={(e) =>
+                setRestrictions({ ...restrictions, marketingPushEnabled: e.target.checked })
+              }
+            />
+            <span>Invitations push automatiques (nouveautés, stock, promos, panier abandonné)</span>
+          </label>
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
               checked={restrictions.allowExternalContactsInMessages}
               onChange={(e) =>
                 setRestrictions({

@@ -242,6 +242,8 @@ export async function dispatchPushNotification(payload: {
   targetCategory: string;
   targetRegion: string;
   targetUrl: string;
+  /** Ciblage précis d'un panier anonyme (relance panier abandonné). */
+  cartId?: string;
 }): Promise<{ sentCount: number; deliveredCount: number }> {
   const subs = await db
     .prepare(
@@ -253,9 +255,11 @@ export async function dispatchPushNotification(payload: {
     keys_json: string;
     categories_json: string;
     region: string;
+    cart_id?: string;
   }>;
 
   const matching = subs.filter((s) => {
+    if (payload.cartId) return s.cart_id === payload.cartId;
     const cats = JSON.parse(String(s.categories_json || '[]')) as string[];
     const catOk =
       payload.targetCategory === 'all' || cats.length === 0 || cats.includes(payload.targetCategory);

@@ -35,6 +35,7 @@ import { settlePaymentRow } from './payments';
 import {
   HttpError,
   assertTransition,
+  dispatchPushNotification,
   genId,
   insertOrderEvent,
   logAnalyticsEvent,
@@ -43,6 +44,69 @@ import {
   slugifyUnique,
   wrap,
 } from './_helpers';
+
+/**
+ * Invitation push commerciale liée au cycle de vie produit — publication,
+ * retour en stock ou promotion. Gated par la règle marketingPushEnabled,
+ * journalisée dans notifications (historique admin + feed public).
+ */
+async function notifyCatalogEvent(
+  kind: 'published' | 'restock' | 'promo',
+  productId: string,
+  vendorId: string
+): Promise<void> {
+  try {
+    if (!(await getCommercialRestrictions()).marketingPushEnabled) return;
+    const row = await db
+      .prepare(
+        `SELECT p.slug, p.name, p.category_id, c.name AS category_name, v.shop_name
+         FROM products p
+         JOIN categories c ON c.id = p.category_id
+         JOIN vendor_profiles v ON v.user_id = p.vendor_id
+         WHERE p.id = ? AND p.vendor_id = ?`
+      )
+      .get(productId, vendorId) as
+      | { slug: string; name: string; category_id: string; category_name: string; shop_name: string }
+      | undefined;
+    if (!row) return;
+
+    const copy = {
+      published: {
+        title: `Nouveauté chez ${row.shop_name}`,
+        body: `${row.name} vient d'être publié dans ${row.category_name}.`,
+      },
+      restock: {
+        title: 'De retour en stock',
+        body: `${row.name} est de nouveau disponible chez ${row.shop_name}.`,
+      },
+      promo: {
+        title: `Promotion — ${row.category_name}`,
+        body: `${row.name} en ce moment à prix réduit chez ${row.shop_name}.`,
+      },
+    }[kind];
+
+    const id = genId('ntf');
+    await db.prepare(
+      `INSERT INTO notifications (id, title, body, target_category, target_region, target_url, sent_count, delivered_count, opened_count, unsubscribed_count, scheduled_for, created_at)
+       VALUES (?, ?, ?, ?, 'all', ?, 0, 0, 0, 0, NULL, ?)`
+    ).run(id, copy.title, copy.body, row.category_id, `/produit/${row.slug}`, now());
+
+    const result = await dispatchPushNotification({
+      title: copy.title,
+      body: copy.body,
+      targetCategory: row.category_id,
+      targetRegion: 'all',
+      targetUrl: `/produit/${row.slug}`,
+    });
+    await db.prepare(`UPDATE notifications SET sent_count = ?, delivered_count = ? WHERE id = ?`).run(
+      result.sentCount,
+      result.deliveredCount,
+      id
+    );
+  } catch {
+    // Une campagne push ne doit jamais faire échouer l'écriture produit.
+  }
+}
 
 export const vendorRouter = Router();
 
@@ -483,7 +547,10 @@ vendorRouter.post(
       );
     });
 
-    if (finalStatus === 'published') logAnalyticsEvent('product_published', productId);
+    if (finalStatus === 'published') {
+      logAnalyticsEvent('product_published', productId);
+      void notifyCatalogEvent('published', productId, ctx.userId);
+    }
 
     res.status(201).json({ id: productId, slug, status: finalStatus });
   })
@@ -535,8 +602,21 @@ vendorRouter.put(
       );
     });
 
-    if (finalStatus === 'published' && String(existing.status) !== 'published') {
+    const nowPublished = finalStatus === 'published';
+    if (nowPublished && String(existing.status) !== 'published') {
       logAnalyticsEvent('product_published', productId);
+      void notifyCatalogEvent('published', productId, ctx.userId);
+    } else if (nowPublished) {
+      // Retour en stock : 0 → >0 sur un produit déjà publié
+      if (Number(existing.stock_qty) === 0 && body.stockQty > 0) {
+        void notifyCatalogEvent('restock', productId, ctx.userId);
+      }
+      // Promotion : prix de référence posé (au-dessus du prix courant) ou modifié
+      const newCompare = body.compareAtPriceGnf ?? null;
+      const oldCompare = existing.compare_at_price_gnf != null ? Number(existing.compare_at_price_gnf) : null;
+      const promoNow =
+        newCompare != null && newCompare > body.priceGnf && (oldCompare == null || oldCompare !== newCompare);
+      if (promoNow) void notifyCatalogEvent('promo', productId, ctx.userId);
     }
 
     res.json({ id: productId, status: finalStatus });

@@ -51,6 +51,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          // Handlers push/notificationclick servis depuis un script externe
+          // (generateSW ne peut pas les inline) — voir public/sw-push.js
+          importScripts: ['/sw-push.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
           runtimeCaching: [
             {

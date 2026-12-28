@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { messageSubmitSchema, pushSubscriptionSchema, analyticsTrackSchema } from '../../src/shared/schemas';
+import { messageSubmitSchema, pushSubscriptionSchema, analyticsTrackSchema, cartSnapshotSchema } from '../../src/shared/schemas';
 import { detectExternalContactAttempt } from '../../src/shared/domain';
 import type { CategoryItem, ProductItem, VendorPublicSummary } from '../../src/shared/types';
 import { db } from '../db';
@@ -387,21 +387,42 @@ publicRouter.post(
       const region = body.region || 'Conakry';
       const frequency = body.frequency || 'instant';
       const emailFallback = body.emailFallback || '';
+      const cartId = body.cartId || '';
       await db.prepare(
-        `INSERT INTO push_subscriptions (id, endpoint, keys_json, categories_json, region, frequency, email_fallback, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO push_subscriptions (id, endpoint, keys_json, categories_json, region, frequency, email_fallback, cart_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(endpoint) DO UPDATE SET
            keys_json = excluded.keys_json,
            categories_json = excluded.categories_json,
            region = excluded.region,
            frequency = excluded.frequency,
-           email_fallback = excluded.email_fallback`
-      ).run(genId('push'), body.endpoint, keysJson, categoriesJson, region, frequency, emailFallback, now());
+           email_fallback = excluded.email_fallback,
+           cart_id = excluded.cart_id`
+      ).run(genId('push'), body.endpoint, keysJson, categoriesJson, region, frequency, emailFallback, cartId, now());
     }
     // Email-only fallback (browser blocked push): acknowledged without a push row —
     // the address can still receive the weekly digest via future email campaigns.
 
     res.json({ ok: true, push: Boolean(body.endpoint) });
+  })
+);
+
+/* POST /api/cart/snapshot — instantané anonyme du panier local (relance « panier
+ * abandonné »). Aucune donnée personnelle : identifiant aléatoire + nb d'articles.
+ * Toute modification ré-arme la relance (reminded_at remis à NULL). */
+publicRouter.post(
+  '/cart/snapshot',
+  wrap(async (req, res) => {
+    const body = parseBody(cartSnapshotSchema, req);
+    await db.prepare(
+      `INSERT INTO cart_snapshots (cart_id, items_count, updated_at, reminded_at)
+       VALUES (?, ?, ?, NULL)
+       ON CONFLICT(cart_id) DO UPDATE SET
+         items_count = excluded.items_count,
+         updated_at = excluded.updated_at,
+         reminded_at = NULL`
+    ).run(body.cartId, body.itemCount, now());
+    res.json({ ok: true });
   })
 );
 

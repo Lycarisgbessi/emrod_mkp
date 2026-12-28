@@ -5,6 +5,24 @@ import { calculateDeliveryFee } from '../shared/domain';
 const CART_STORAGE_KEY = 'emrod_guest_cart_v1';
 const ZONE_STORAGE_KEY = 'emrod_guest_zone_v1';
 const RECENT_PRODUCTS_KEY = 'emrod_recent_products_v1';
+const CART_ID_KEY = 'emrod_cart_id_v1';
+
+/** Identifiant de panier anonyme, stable par navigateur — sert à la relance
+ * « panier abandonné » (associé à l'abonnement push via /api/push/subscribe). */
+function getOrCreateCartId(): string {
+  try {
+    const existing = localStorage.getItem(CART_ID_KEY);
+    if (existing) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `cart_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(CART_ID_KEY, generated);
+    return generated;
+  } catch {
+    return 'cart_anonymous';
+  }
+}
 
 export interface FlyParticle {
   id: string;
@@ -76,6 +94,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // Ignore storage quota issues
     }
+    // Instantané anonyme pour la relance panier abandonné (fire-and-forget).
+    // Debounce 2 s pour ne pas poster à chaque frappe sur les quantités.
+    const timer = setTimeout(() => {
+      void fetch('/api/cart/snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cartId: getOrCreateCartId(), itemCount: items.length }),
+        keepalive: true,
+      }).catch(() => {});
+    }, 2000);
+    return () => clearTimeout(timer);
   }, [items]);
 
   useEffect(() => {

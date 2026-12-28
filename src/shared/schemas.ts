@@ -321,10 +321,19 @@ export const pushSubscriptionSchema = z
     region: z.string().trim().max(120).optional(),
     frequency: z.enum(['instant', 'weekly_digest', 'disabled']).optional(),
     emailFallback: z.string().trim().email('Courriel de repli invalide.').max(160).optional(),
+    // Identifiant anonyme du panier local — permet la relance « panier abandonné »
+    cartId: z.string().trim().max(80).optional(),
   })
   .refine((data) => Boolean(data.endpoint) || Boolean(data.emailFallback), {
     message: 'Une inscription push ou un courriel de repli est requis.',
   });
+
+// Instantané anonyme du panier local, pour la relance « panier abandonné »
+// (aucune donnée personnelle : un identifiant aléatoire + un compte d'articles).
+export const cartSnapshotSchema = z.object({
+  cartId: z.string().trim().min(8).max(80),
+  itemCount: z.number().int().min(0).max(999),
+});
 
 export const messageFlagSchema = z.object({
   reason: z.string().trim().min(2, 'Motif du signalement requis.').max(400),
