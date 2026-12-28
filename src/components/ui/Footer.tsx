@@ -110,7 +110,7 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="mt-10 pt-6 border-t border-[var(--color-line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-wood)]">
-          <p>© {new Date().getFullYear()} EMROD SARL — Mobilier sur mesure & artisanat d’exception, Conakry.</p>
+          <p>© {new Date().getFullYear()} EMROD SARL — Quincaillerie & outillage pour les métiers du bois, Conakry.</p>
           <div className="flex flex-wrap items-center gap-5">
             <a href="/mentions/mentions" onClick={(e) => go(e, '/mentions/mentions')} className="hover:text-[var(--color-ink)]">
               Mentions légales

@@ -1,6 +1,6 @@
-# EMROD Marketplace — Mobilier d'Exception
+# EMROD Marketplace — Quincaillerie & Outils pour Artisans du Bois
 
-Marketplace de mobilier artisanal haut de gamme (Guinée) : React 19 + Tailwind 4 + PWA côté client, Express + SQLite (`node:sqlite`) côté serveur, paiements Djomy (Orange Money, MTN MoMo, Kulu, Soutra Money, PayCard).
+Marketplace de quincaillerie et d'outillage pour les métiers du bois (Guinée) : outils électriques et à main, visserie, colles, finitions et EPI. React 19 + Tailwind 4 + PWA côté client, Express + PostgreSQL (`pg`, Neon) côté serveur, paiements Djomy (Orange Money, MTN MoMo, Kulu, Soutra Money, PayCard).
 
 Genéré via Google AI Studio : https://ai.studio/apps/cd8d0c6b-7a38-4477-8925-bfe1e5e8b438
 

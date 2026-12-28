@@ -19,10 +19,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'EMROD Marketplace — Mobilier d’Exception',
+          name: 'EMROD — Quincaillerie & Outils pour Artisans du Bois',
           short_name: 'EMROD',
           description:
-            'Mobilier sur mesure et artisanat d’exception en bois nobles de Guinée, cuirs pleine fleur et métaux texturés.',
+            'Outillage, visserie, colles, finitions et EPI pour menuisiers, ébénistes et artisans du bois de Guinée. Livraison à Conakry, paiement sécurisé Djomy.',
           theme_color: '#1A1A1A',
           background_color: '#F5F2E8',
           display: 'standalone',

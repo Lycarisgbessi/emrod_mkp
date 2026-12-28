@@ -26,27 +26,32 @@ export const publicRouter = Router();
  * ──────────────────────────────────────────────────────────────────────── */
 
 const DEFAULT_EDITORIAL: Record<string, string> = {
-  announcementText: 'Livraison et montage assurés à Conakry · Paiement sécurisé Djomy',
-  heroTitle: 'Des meubles uniques, sur mesure, créés par des femmes pour votre intérieur.',
+  announcementText: 'Livraison 48-72h à Conakry · Paiement sécurisé Djomy (Orange Money, MTN MoMo, Carte)',
+  heroTitle: 'Tout l’outillage du bois, livré à votre atelier.',
   heroSubtitle:
-    'Bois nobles de Guinée, cuirs pleine fleur et métaux texturés façonnés à la main dans notre atelier de Sonfonia et chez nos artisans certifiés.',
-  heroCtaLabel: 'Explorer la collection',
-  featuredTitle: 'Pièces signatures & éditions d’atelier',
+    'Outils électriques et à main, visserie, colles, finitions et équipements de protection, sélectionnés et testés pour les menuisiers, ébénistes et artisans de Guinée.',
+  heroCtaLabel: 'Explorer le catalogue',
+  featuredTitle: 'Les essentiels du mois',
   featuredSubtitle:
-    'Chaque création allie justesse architecturale, durabilité absolue et finitions appliquées à la main.',
+    'Une sélection d’outils et de fournitures plébiscités par nos artisans partenaires.',
 };
 
 publicRouter.get(
   '/homepage',
   wrap(async (_req, res) => {
-    const editorialStored = await getRule<Record<string, unknown>>('editorial', {});
+    // La règle seedée est 'editorial_homepage' ; l'ancienne clé 'editorial'
+    // reste supportée comme repli (aucun seed ne l'écrit aujourd'hui).
+    const editorialStored = await getRule<Record<string, unknown>>('editorial_homepage', {});
+    const legacyStored = await getRule<Record<string, unknown>>('editorial', {});
     const editorial: Record<string, string> = { ...DEFAULT_EDITORIAL };
-    for (const [k, v] of Object.entries(editorialStored)) {
-      if (typeof v === 'string' && v.trim()) editorial[k] = v;
-      else if (typeof v === 'number' || typeof v === 'boolean') editorial[k] = String(v);
+    for (const source of [legacyStored, editorialStored]) {
+      for (const [k, v] of Object.entries(source ?? {})) {
+        if (typeof v === 'string' && v.trim()) editorial[k] = v;
+        else if (typeof v === 'number' || typeof v === 'boolean') editorial[k] = String(v);
+      }
     }
 
-    const categories = await getAllCategories();
+    const categories = await getAllCategories(true);
     const featured = (await queryPublicProducts({ sort: 'featured' })).slice(0, 6);
     const vendors = (await queryPublicVendors({ sort: 'featured' })).slice(0, 9);
     const emrodVendor = vendors.find((v) => v.isEmrodOfficial) || null;
@@ -94,7 +99,7 @@ publicRouter.get(
     res.json({
       items,
       total,
-      categories: await getAllCategories(),
+      categories: await getAllCategories(true),
       badges: await getAllBadges(),
       zones: (await getDeliveryZones()).filter((zone) => zone.active),
       vendors: await queryPublicVendors({ sort: 'featured' }),

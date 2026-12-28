@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#F5F2E8"/><stop offset="1" stop-color="#EAE1C8"/>
+</linearGradient>
+</defs>
+<rect width="800" height="600" fill="url(#bg)"/>
+<path d="M0 120 Q 200 108 400 120 T 800 120" stroke="#6E5330" stroke-opacity="0.08" stroke-width="3" fill="none"/>
+<path d="M0 520 Q 200 532 400 520 T 800 520" stroke="#6E5330" stroke-opacity="0.08" stroke-width="3" fill="none"/>
+<path d="M0 560 Q 200 570 400 560 T 800 560" stroke="#6E5330" stroke-opacity="0.05" stroke-width="2" fill="none"/>
+<circle cx="400" cy="240" r="118" fill="#C9A84C" fill-opacity="0.16"/>
+<circle cx="400" cy="240" r="118" fill="none" stroke="#C9A84C" stroke-width="3"/>
+<circle cx="400" cy="240" r="102" fill="none" stroke="#C9A84C" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 7"/>
+<text x="400" y="286" text-anchor="middle" font-size="120">&#129526;</text>
+<text x="400" y="452" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" fill="#1A1A1A">Lunettes de sécurité</text>
+<text x="400" y="498" text-anchor="middle" font-family="Verdana, Arial, sans-serif" font-size="21" letter-spacing="4" fill="#A8853A">EMROD · QUINCAILLERIE</text>
+</svg>

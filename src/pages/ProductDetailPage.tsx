@@ -75,7 +75,7 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
     buyerName: '',
     buyerEmail: '',
     buyerPhone: '',
-    preferredMaterial: 'Noyer massif de Guinée & Laiton',
+    preferredMaterial: 'Iroko massif de Guinée & quincaillerie inox',
     dimensionsNotes: '',
     projectNotes: '',
     quantity: 1,
@@ -415,7 +415,7 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
             </p>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-[var(--radius-s)] bg-[var(--color-cream)] border border-[var(--color-line)] text-xs">
               <div>
-                <dt className="text-[var(--color-wood)]">Matériaux & essences</dt>
+                <dt className="text-[var(--color-wood)]">Matériaux & composition</dt>
                 <dd className="font-medium text-[var(--color-ink)] mt-0.5">{product.materials}</dd>
               </div>
               <div>

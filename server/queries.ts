@@ -56,12 +56,13 @@ export async function getAllBadges(): Promise<BadgeDefinition[]> {
   }));
 }
 
-export async function getAllCategories(): Promise<CategoryItem[]> {
+export async function getAllCategories(publishedOnly = false): Promise<CategoryItem[]> {
   const rows = await db
     .prepare(
       `SELECT c.*, b.name AS required_badge_name
        FROM categories c
        LEFT JOIN badge_definitions b ON b.id = c.required_badge_id
+       ${publishedOnly ? `WHERE EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.status = 'published')` : ''}
        ORDER BY c.sort_order ASC`
     )
     .all() as Array<Record<string, unknown>>;

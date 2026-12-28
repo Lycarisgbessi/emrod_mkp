@@ -8,7 +8,8 @@ import { ProductCard } from '../components/ui/ProductCard';
 import { SkeletonGrid } from '../components/ui/SkeletonGrid';
 import { Reveal } from '../components/motion/Reveal';
 import { CertificationSeal } from '../components/ui/CertificationSeal';
-import heroShowroomImage from '../assets/images/hero_emrod_showroom_1795278978763.jpg';
+
+const HERO_IMAGE_URL = '/assets/seed/hero_outils_atelier.jpg';
 
 interface HomePayload {
   editorial: {
@@ -42,7 +43,7 @@ export const HomePage: React.FC = () => {
   const heroTextRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    document.title = 'EMROD — Marketplace Mobilier sur Mesure & Artisanat d’Exception';
+    document.title = 'EMROD — Marketplace Quincaillerie & Outils pour Artisans du Bois';
     fetch('/api/homepage')
       .then((r) => r.json())
       .then((d) => setData(d))
@@ -103,14 +104,14 @@ export const HomePage: React.FC = () => {
   };
 
   const editorial = data?.editorial || {
-    announcementText: 'Livraison et montage assurés à Conakry · Paiement sécurisé Djomy',
-    heroTitle: 'Des meubles uniques, sur mesure, créés par des femmes pour votre intérieur.',
+    announcementText: 'Livraison 48-72h à Conakry · Paiement sécurisé Djomy (Orange Money, MTN MoMo, Carte)',
+    heroTitle: 'Tout l’outillage du bois, livré à votre atelier.',
     heroSubtitle:
-      'Bois nobles de Guinée, cuirs pleine fleur et métaux texturés façonnés à la main dans notre atelier de Sonfonia et chez nos artisans certifiés.',
-    heroCtaLabel: 'Explorer la collection',
-    featuredTitle: 'Pièces signatures & éditions d’atelier',
+      'Outils électriques et à main, visserie, colles, finitions et équipements de protection, sélectionnés et testés pour les menuisiers, ébénistes et artisans de Guinée.',
+    heroCtaLabel: 'Explorer le catalogue',
+    featuredTitle: 'Les essentiels du mois',
     featuredSubtitle:
-      'Chaque création allie justesse architecturale, durabilité absolue et finitions appliquées à la main.',
+      'Une sélection d’outils et de fournitures plébiscités par nos artisans partenaires.',
   };
 
   return (
@@ -152,7 +153,7 @@ export const HomePage: React.FC = () => {
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="relative flex-1">
                     <label htmlFor="home-search-input" className="sr-only">
-                      Rechercher un meuble, une essence ou un atelier
+                      Rechercher un outil, une fourniture ou une boutique
                     </label>
                     <Search
                       className="w-4 h-4 text-[var(--color-wood)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -168,7 +169,7 @@ export const HomePage: React.FC = () => {
                         setSearchTerm(e.target.value);
                         setShowSuggestions(true);
                       }}
-                      placeholder="Rechercher noyer, bibliothèque, cuir..."
+                      placeholder="Rechercher une visseuse, des vis, une colle..."
                       className="w-full pl-10 pr-4 py-3 rounded-[var(--radius-s)] bg-[var(--color-surface)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-wood)]/70 min-h-[46px]"
                     />
                   </div>
@@ -187,7 +188,7 @@ export const HomePage: React.FC = () => {
                     {suggestions.length > 0 && (
                       <div>
                         <p className="px-4 py-1.5 bg-[var(--color-cream)] text-[11px] font-semibold text-[var(--color-wood)] border-b border-[var(--color-line)]">
-                          Créations & produits
+                          Outils & fournitures
                         </p>
                         {suggestions.map((s) => (
                           <button
@@ -214,7 +215,7 @@ export const HomePage: React.FC = () => {
                     {vendorSuggestions.length > 0 && (
                       <div>
                         <p className="px-4 py-1.5 bg-[var(--color-cream)] text-[11px] font-semibold text-[var(--color-wood)] border-b border-[var(--color-line)]">
-                          Vendeurs & ateliers certifiés
+                          Boutiques & comptoirs partenaires
                         </p>
                         {vendorSuggestions.map((v) => (
                           <button
@@ -260,8 +261,8 @@ export const HomePage: React.FC = () => {
             <div className="lg:col-span-6">
               <div className="relative h-72 sm:h-96 lg:h-full min-h-[340px] rounded-[var(--radius-m)] overflow-hidden bg-[#EAE3D2] shadow-[var(--shadow-elevated)]">
                 <motion.img
-                  src={heroShowroomImage}
-                  alt="Showroom EMROD SARL — mobilier sur mesure en bois nobles et cuir pleine fleur"
+                  src={HERO_IMAGE_URL}
+                  alt="Artisanes EMROD à l’ouvrage dans l’atelier — ponçage, outils et planches de bois"
                   style={{ y: heroImageY }}
                   className="w-full h-full object-cover scale-[1.03]"
                 />
@@ -328,23 +329,24 @@ export const HomePage: React.FC = () => {
                   Savoir-faire féminin · Atelier Sonfonia, Conakry
                 </p>
                 <h2 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[var(--color-ink)]">
-                  Le processus sur mesure en quatre temps
+                  Établis & pièces sur mesure : le processus en quatre temps
                 </h2>
                 <p className="mt-4 text-sm sm:text-base text-[var(--color-body)] leading-relaxed">
-                  De la sélection des bois nobles guinéens jusqu’au montage chez vous, chaque pièce
-                  répond à une exigence de finition appliquée à la main et de transparence totale.
+                  Au-delà de l’outillage prêt à l’emploi, nos ateliers conçoivent établis et plans de
+                  travail personnalisés — avec une exigence de finition appliquée à la main et une
+                  transparence totale à chaque étape.
                 </p>
 
                 <ol className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <li className="p-4 rounded-[var(--radius-s)] bg-[var(--color-surface)] border border-[var(--color-line)]">
                     <span className="font-mono-num text-xs font-semibold text-[var(--color-gold-deep)]">
-                      01. Matériaux nobles
+                      01. Matériaux & options
                     </span>
                     <p className="mt-1 text-sm font-semibold text-[var(--color-ink)]">
-                      Choix du bois & du cuir
+                      Choix des essences & options
                     </p>
                     <p className="mt-1 text-xs text-[var(--color-body)]">
-                      Chêne, noyer, cuirs pleine fleur et métaux texturés de fournisseurs éthiques.
+                      Iroko, teck, hêtre : dimensions, étaux, tiroirs et perchage validés avec vous.
                     </p>
                   </li>
                   <li className="p-4 rounded-[var(--radius-s)] bg-[var(--color-surface)] border border-[var(--color-line)]">
@@ -401,7 +403,7 @@ export const HomePage: React.FC = () => {
                       className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-ink)] hover:text-[var(--color-wood)]"
                     >
                       <ShieldCheck className="w-4 h-4 text-[var(--color-gold-deep)]" strokeWidth={1.5} />
-                      <span>Rejoindre les ateliers certifiés</span>
+                      <span>Ouvrir une boutique sur EMROD</span>
                     </button>
                   </div>
                 )}
@@ -412,7 +414,7 @@ export const HomePage: React.FC = () => {
               <div className="mt-10 pt-8 border-t border-[var(--color-line)] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-xl font-semibold text-[var(--color-ink)]">
-                    Ateliers & artisans validés ({data.vendors.length})
+                    Boutiques & comptoirs validés ({data.vendors.length})
                   </h3>
                   <div className="flex flex-wrap items-center gap-4">
                     <button
@@ -420,14 +422,14 @@ export const HomePage: React.FC = () => {
                       onClick={() => navigate('/catalogue?view=vendors')}
                       className="text-xs font-semibold text-[var(--color-ink)] hover:text-[var(--color-wood)] underline underline-offset-4"
                     >
-                      Rechercher un atelier par ventes & certifications
+                      Rechercher une boutique par ventes & certifications
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate('/devenir-vendeur')}
                       className="text-xs font-semibold text-[var(--color-wood)] hover:text-[var(--color-ink)] underline underline-offset-4"
                     >
-                      Proposer votre atelier
+                      Ouvrir votre boutique
                     </button>
                   </div>
                 </div>

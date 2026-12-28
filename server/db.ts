@@ -1807,9 +1807,357 @@ async function ensureAdditionalMarketplaceData(): Promise<void> {
  * SCHEMA_VERSION pour forcer un rebuild au prochain boot après une évolution
  * de schéma ou de seed.
  */
-const SCHEMA_VERSION = 1;
+/**
+ * Migration v2 — repositionnement « quincaillerie & outils » : le catalogue
+ * mobilier seedé est archivé (statut 'removed', réversible) puis remplacé par
+ * un catalogue outils / visserie / colles / EPI. Idempotente via la règle
+ * 'catalog_v2_migrated'. Les textes éditoriaux et les profils vendeurs seedés
+ * sont re-thématisés uniquement s'ils portent encore la copie « mobilier »
+ * d'origine (les personnalisations admin ne sont jamais écrasées).
+ */
+async function migrateCatalogV2(): Promise<void> {
+  const alreadyDone = await db
+    .prepare(`SELECT key FROM platform_rules WHERE key = 'catalog_v2_migrated'`)
+    .get();
+  if (alreadyDone) return;
+  const now = new Date().toISOString();
+
+  // 1. Nouvelles catégories quincaillerie (+ renommage de la catégorie sur mesure)
+  const upsertCat = db.prepare(
+    `INSERT INTO categories (id, slug, name, description, required_badge_id, is_restricted, sort_order)
+     VALUES (?, ?, ?, ?, NULL, 0, ?)
+     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, sort_order = EXCLUDED.sort_order`
+  );
+  const categories: Array<{ id: string; slug: string; name: string; description: string; sort: number }> = [
+    { id: 'cat-outils-main', slug: 'outils-a-main', name: 'Outils à main', description: 'Marteaux, scies, rabots, ciseaux et équerres : l’essentiel du banc de menuisier.', sort: 1 },
+    { id: 'cat-outils-electriques', slug: 'outils-electriques', name: 'Outils électriques', description: 'Perceuses, visseuses, scies et ponceuses pour l’atelier et le chantier.', sort: 2 },
+    { id: 'cat-visserie', slug: 'visserie-quincaillerie', name: 'Visserie & Quincaillerie', description: 'Vis à bois, clous, charnières, équerres et fixations pour tous vos assemblages.', sort: 3 },
+    { id: 'cat-colles', slug: 'colles-finitions', name: 'Colles & Finitions', description: 'Colles à bois, vernis, huiles et abrasifs pour assembler, protéger et sublimer vos pièces.', sort: 4 },
+    { id: 'cat-bois', slug: 'bois-panneaux', name: 'Bois & Panneaux', description: 'Essences locales redressées (iroko, teck, samba) et panneaux prêts à l’emploi.', sort: 5 },
+    { id: 'cat-epi', slug: 'epi-securite', name: 'EPI & Sécurité', description: 'Gants, lunettes et protections : travaillez en sécurité, à l’atelier comme au chantier.', sort: 6 },
+    { id: 'cat-mesure', slug: 'mesure-tracage', name: 'Mesure & Traçage', description: 'Mètres, niveaux et outils de traçage de précision pour des assemblages justes.', sort: 7 },
+    { id: 'cat-sur-mesure', slug: 'pieces-sur-mesure', name: 'Établis & pièces sur mesure', description: 'Établis, plans de travail et pièces d’atelier sur devis, façonnés par nos ateliers partenaires.', sort: 8 },
+  ];
+  for (const c of categories) {
+    await upsertCat.run(c.id, c.slug, c.name, c.description, c.sort);
+  }
+
+  // 2. Archive du catalogue mobilier seedé (réversible — jamais de DELETE)
+  await db.prepare(
+    `UPDATE products SET status = 'removed', updated_at = ?
+     WHERE id IN ('prd_biblio_corniche','prd_console_sonfonia','prd_table_kaloum','prd_fauteuil_camayenne','prd_buffet_virage','prd_projet_bibliotheque_sur_mesure','prd_fouta_table_iroko','prd_fouta_buffet_dixinn')`
+  ).run(now);
+
+  // 3. Catalogue outils & fournitures
+  const insertProduct = db.prepare(
+    `INSERT INTO products (id, slug, vendor_id, category_id, name, description, materials, dimensions, weight_kg, price_gnf, compare_at_price_gnf, mode, status, stock_qty, is_unique_piece, keywords_json, delivery_config_json, featured, views_count, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const insertMedia = db.prepare(
+    `INSERT INTO product_media (id, product_id, type, url, poster_url, alt_text, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  );
+  const emrodPickup = 'T7, Corniche Nord, Virage du lac Sonfonia Centre, Conakry';
+  type V2Product = {
+    id: string; slug: string; vendorId: string; categoryId: string; name: string; description: string;
+    materials: string; dimensions: string; weightKg: number; priceGnf: number; compareAtPriceGnf: number | null;
+    mode: 'direct' | 'sur_devis'; stockQty: number; keywords: string[]; featured: number;
+    img: string; alt: string;
+  };
+  const products: V2Product[] = [
+    {
+      id: 'prd_tool_perceuse_visseuse', slug: 'perceuse-visseuse-sans-fil-18v', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-outils-electriques', name: 'Perceuse-visseuse sans fil 18V — 2 batteries',
+      description: 'Perceuse-visseuse compacte 18 V avec mandrin sans clé 13 mm, 21 coupleurs de serrage et deux batteries Li-ion 3 Ah. Idéale pour le montage d’ameublement, la pose de charnières et les assemblages vissés en atelier comme sur chantier. Livrée en coffret avec chargeur rapide.',
+      materials: 'Acier, composite renforcé, batteries Li-ion 18 V 3 Ah', dimensions: 'Coffret 38 × 30 × 12 cm',
+      weightKg: 2.4, priceGnf: 950000, compareAtPriceGnf: 1100000, mode: 'direct', stockQty: 12,
+      keywords: ['perceuse', 'visseuse', 'sans fil', '18v', 'outil electrique', 'outillage', 'chantier', 'montage'],
+      featured: 1, img: '/assets/seed/tool_perceuse_visseuse.jpg', alt: 'Perceuse-visseuse sans fil 18V et sa batterie',
+    },
+    {
+      id: 'prd_tool_scie_circulaire', slug: 'scie-circulaire-1400w-lame-185mm', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-outils-electriques', name: 'Scie circulaire 1400 W — lame 185 mm',
+      description: 'Scie circulaire 1400 W avec lame carbure 185 mm (40 dents), semelle aluminium réglable en inclinaison jusqu’à 45° et guide parallèle. Coupe nette dans le bois massif, le contreplaqué et les panneaux dérivés jusqu’à 63 mm.',
+      materials: 'Lame carbure de tungstène 185 mm, semelle aluminium', dimensions: 'Lame 185 mm — coupe 63 mm',
+      weightKg: 4.5, priceGnf: 850000, compareAtPriceGnf: null, mode: 'direct', stockQty: 8,
+      keywords: ['scie circulaire', 'lame', 'decoupe', 'panneaux', 'outil electrique', 'chantier'],
+      featured: 0, img: '/assets/seed/tool_scie_circulaire.svg', alt: 'Scie circulaire pour la découpe du bois',
+    },
+    {
+      id: 'prd_tool_marteau', slug: 'marteau-arrache-clous-500g', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-outils-main', name: 'Marteau arrache-clous 500 g — manche fibre',
+      description: 'Marteau arrache-clous 500 g à tête trempée, panne arrondie anti-marques et fourche d’extraction des clous. Manche en fibre de verre absorbant les vibrations — l’outil de base de toute caisse à outils de menuisier.',
+      materials: 'Tête acier trempé, manche fibre de verre', dimensions: 'Longueur 33 cm — tête 500 g',
+      weightKg: 0.6, priceGnf: 65000, compareAtPriceGnf: null, mode: 'direct', stockQty: 40,
+      keywords: ['marteau', 'arrache clous', 'outil a main', 'menuiserie', 'quincaillerie'],
+      featured: 0, img: '/assets/seed/tool_marteau.svg', alt: 'Marteau arrache-clous à manche fibre',
+    },
+    {
+      id: 'prd_tool_rabot', slug: 'rabot-menuisier-bois-45mm', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-outils-main', name: 'Rabot de menuisier en bois — fer 45 mm',
+      description: 'Rabot traditionnel en bois dur avec fer acier 45 mm affûté, contre-fer et réglage de sortie par coin de frappe. Pour dresser les planches, creuser les chants et obtenir des surfaces nettes sans ponçage.',
+      materials: 'Corps bois dur, fer acier trempé 45 mm', dimensions: 'L 24 × L 6,5 × H 12 cm',
+      weightKg: 1.2, priceGnf: 185000, compareAtPriceGnf: 220000, mode: 'direct', stockQty: 15,
+      keywords: ['rabot', 'menuisier', 'dressage', 'fer', 'outil a main', 'bois'],
+      featured: 0, img: '/assets/seed/tool_rabot.jpg', alt: 'Rabot de menuisier en bois, fer 45 mm',
+    },
+    {
+      id: 'prd_tool_ciseaux_bois', slug: 'set-ciseaux-bois-6-pieces', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-outils-main', name: 'Set de 6 ciseaux à bois profilés + affûtoir',
+      description: 'Six ciseaux à bois (6, 10, 13, 19, 25 et 32 mm) à lame acier forgé poli miroir, manches biri durcis avec garde, plus guidon d’affûtage. Pour les assemblages à tenon-mortaise, les mortaises de serrures et les sculptures d’ornement.',
+      materials: 'Lames acier forgé, manches bois durci', dimensions: 'Profils 6 à 32 mm',
+      weightKg: 1.5, priceGnf: 260000, compareAtPriceGnf: null, mode: 'direct', stockQty: 10,
+      keywords: ['ciseaux a bois', 'burin', 'tenon', 'mortaise', 'sculpture', 'set'],
+      featured: 0, img: '/assets/seed/tool_ciseaux_bois.svg', alt: 'Set de ciseaux à bois',
+    },
+    {
+      id: 'prd_tool_scie_egoine', slug: 'coffret-scie-a-dos-boite-onglets', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-outils-main', name: 'Coffret scie à dos + boîte à onglets',
+      description: 'Scie à dos dentée 550 mm et boîte à onglets en hêtre avec crans 45°/90° : le duo de référence pour des coupes d’onglet et d’équerre propres sur moulures, cadres et chants d’assemblage.',
+      materials: 'Lame acier denté, boîte hêtre massif', dimensions: 'Lame 550 mm — onglets 45° / 90°',
+      weightKg: 1.8, priceGnf: 210000, compareAtPriceGnf: null, mode: 'direct', stockQty: 18,
+      keywords: ['scie', 'boite a onglets', 'onglet', 'coupe', 'cadre', 'outil a main'],
+      featured: 0, img: '/assets/seed/tool_scie_egoine.jpg', alt: 'Scie à dos et boîte à onglets en hêtre',
+    },
+    {
+      id: 'prd_viserie_kit', slug: 'kit-visserie-400-pieces', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-visserie', name: 'Kit visserie 400 pièces — vis, clous, chevilles',
+      description: 'Assortiment complet de 400 pièces en cofflet trieur : vis à bois plate inox (4 × 30 à 5 × 80), clous tête d’homme, clous tapissier et chevilles avec vis. Couvre 90 % des besoins de fixation d’un atelier de menuiserie.',
+      materials: 'Acier zingué, inox A2', dimensions: 'Cofflet trieur 26 × 18 × 4 cm',
+      weightKg: 2.2, priceGnf: 45000, compareAtPriceGnf: 58000, mode: 'direct', stockQty: 60,
+      keywords: ['vis', 'visserie', 'clous', 'chevilles', 'fixation', 'kit', 'quincaillerie', 'inox'],
+      featured: 1, img: '/assets/seed/visserie_vis_clous.jpg', alt: 'Assortiment de vis et de clous en cofflet',
+    },
+    {
+      id: 'prd_colle_d3', slug: 'colle-bois-d3-etanche-1kg', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-colles', name: 'Colle à bois D3 étanche — 1 kg',
+      description: 'Colle vinylique D3 résistante à l’humidité (classement EN 204) pour assemblages tenon-mortaise, plaquage et collage de panneaux. Presse courte (30 min), ponçable, lavable à l’eau — la colle de référence pour le mobilier d’intérieur et de cuisine.',
+      materials: 'Colle vinylique D3, pot 1 kg', dimensions: 'Pot 1 kg',
+      weightKg: 1.1, priceGnf: 52000, compareAtPriceGnf: null, mode: 'direct', stockQty: 35,
+      keywords: ['colle', 'colle a bois', 'd3', 'etanche', 'assemblage', 'collage'],
+      featured: 0, img: '/assets/seed/colle_bois.svg', alt: 'Colle à bois D3 étanche',
+    },
+    {
+      id: 'prd_vernis_teck', slug: 'vernis-marin-teck-satine-2l', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-colles', name: 'Vernis marin teck satiné — 2 L',
+      description: 'Vernis polyuréthane satiné teinté teck, haute résistance aux UV, à l’humidité et aux taches. Protection longue durée pour mobilier d’extérieur, plans de travail, barques et menuiseries exposées au climat de Conakry.',
+      materials: 'Vernis polyuréthane, pot 2 L', dimensions: 'Pot 2 L — rendement ~12 m²/L',
+      weightKg: 2.6, priceGnf: 320000, compareAtPriceGnf: null, mode: 'direct', stockQty: 20,
+      keywords: ['vernis', 'finition', 'teck', 'marin', 'protection', 'exterieur', 'satine'],
+      featured: 0, img: '/assets/seed/vernis_finition.svg', alt: 'Vernis marin teck satiné',
+    },
+    {
+      id: 'prd_abrasifs_pack', slug: 'pack-abrasifs-50-feuilles', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-colles', name: 'Pack 50 feuilles abrasives — grains 60 à 240',
+      description: 'Cinquante feuilles abrasives papier kraft 230 × 280 mm, grains assortis (10 × 60, 15 × 120, 15 × 180, 10 × 240) pour le ponçage entre couches et la préparation des fonds avant vernis ou huile.',
+      materials: 'Papier kraft, corindon', dimensions: 'Feuilles 230 × 280 mm',
+      weightKg: 1.6, priceGnf: 38000, compareAtPriceGnf: null, mode: 'direct', stockQty: 50,
+      keywords: ['abrasif', 'papier de verre', 'poncage', 'grain', 'finition'],
+      featured: 0, img: '/assets/seed/papier_abrasif.svg', alt: 'Feuilles abrasives assorties',
+    },
+    {
+      id: 'prd_epi_lunettes', slug: 'lunettes-protection-incolores', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-epi', name: 'Lunettes de protection incolores — anti-buée',
+      description: 'Lunettes de sécurité à verres polycarbonate incolores traités anti-rayures et anti-buée, monture souple enveloppante. Protection contre les projections de copeaux, sciure et produits de finition — indispensable au poste de travail.',
+      materials: 'Verres polycarbonate, monture TPE', dimensions: 'Norme EN 166',
+      weightKg: 0.2, priceGnf: 35000, compareAtPriceGnf: null, mode: 'direct', stockQty: 45,
+      keywords: ['lunettes', 'protection', 'epi', 'securite', 'anti buee', 'polycarbonate'],
+      featured: 0, img: '/assets/seed/epi_lunettes.svg', alt: 'Lunettes de protection enveloppantes',
+    },
+    {
+      id: 'prd_outil_metre', slug: 'metre-ruban-10m-boitier-aimante', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-mesure', name: 'Mètre ruban 10 m — boîtier aimanté',
+      description: 'Mètre ruban 10 m à lame acier enduite 25 mm, lecture claire millimétrée, butée aimantée et boîtier caoutchouté anti-chocs avec clip ceinture. La précision de traçage au quotidien, de l’établi au chantier.',
+      materials: 'Lame acier enduit, boîtier ABS + gaine caoutchouc', dimensions: 'Ruban 10 m × 25 mm',
+      weightKg: 0.4, priceGnf: 42000, compareAtPriceGnf: null, mode: 'direct', stockQty: 70,
+      keywords: ['metre', 'ruban', 'mesure', 'traçage', '10m', 'aimante'],
+      featured: 0, img: '/assets/seed/outil_metre.svg', alt: 'Mètre ruban 10 m',
+    },
+    {
+      id: 'prd_niveau_laser', slug: 'niveau-laser-2-lignes-trepied', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-mesure', name: 'Niveau laser 2 lignes + trépied',
+      description: 'Niveau laser à croisillon (2 lignes verticales/horizontales, portée 20 m, précision ±0,5 mm/m) avec trépied télescopique et housse. Pose de plinthes, alignement d’établi et traçage de niveaux sans effort.',
+      materials: 'Boîtier ABS, diode laser classe II', dimensions: 'Portée 20 m — précision ±0,5 mm/m',
+      weightKg: 1.9, priceGnf: 480000, compareAtPriceGnf: 560000, mode: 'direct', stockQty: 6,
+      keywords: ['niveau', 'laser', 'trepied', 'alignement', 'tracage', 'mesure'],
+      featured: 1, img: '/assets/seed/outil_niveau.jpg', alt: 'Niveau laser à croisillon et trépied',
+    },
+    {
+      id: 'prd_bois_iroko', slug: 'planche-iroko-redressee-25mm', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-bois', name: 'Planche d’iroko redressée 25 mm — à la découpe',
+      description: 'Planche d’iroko du Fouta rabotée sur les quatre faces (25 × 200 mm), séchée au four, prête à l’emploi. Bois noble stable et naturellement résistant aux insectes — comptoirs, plans de travail, marches et mobilier. Découpe à la cote sur demande au comptoir.',
+      materials: 'Iroko séché au four, raboté 4 faces', dimensions: 'Ép. 25 mm × L. 200 mm — au mètre linéaire',
+      weightKg: 8, priceGnf: 285000, compareAtPriceGnf: null, mode: 'direct', stockQty: 24,
+      keywords: ['bois', 'iroko', 'planche', 'redressee', 'fouta', 'comptoir', 'plan de travail'],
+      featured: 0, img: '/assets/seed/bois_planches.jpg', alt: 'Planches de bois redressées',
+    },
+    {
+      id: 'prd_etabli_hetre', slug: 'etabli-atelier-hetre-150cm-etau', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-sur-mesure', name: 'Établi d’atelier hêtre 150 cm avec étau',
+      description: 'Établi de menuisier en hêtre massif lamellé : plateau 150 × 50 × 4 cm, quatre pieds assemblés, deux serre-joints intégrés et étau de bois à vis acier. Surface de travail stable pour sciage, rabotage et assemblage.',
+      materials: 'Hêtre massif lamellé collé, vis d’étau acier', dimensions: 'Plateau 150 × 50 cm — H 88 cm',
+      weightKg: 45, priceGnf: 2800000, compareAtPriceGnf: null, mode: 'direct', stockQty: 4,
+      keywords: ['etabli', 'atelier', 'hêtre', 'etau', 'plan de travail', 'menuiserie'],
+      featured: 0, img: '/assets/seed/etabli_atelier.svg', alt: 'Établi d’atelier en hêtre avec étau',
+    },
+    {
+      id: 'prd_etabli_sur_mesure', slug: 'etabli-sur-mesure-plans-personnalises', vendorId: 'usr_emrod_official',
+      categoryId: 'cat-sur-mesure', name: 'Établi & plan de travail sur mesure — plans personnalisés',
+      description: 'Établi ou plan de travail d’atelier conçu sur mesure : choisissez dimensions, essences (iroko, teck, hêtre), options d’étaux, tiroirs et perchage. Parcours en 4 étapes : cahier des charges, validation des plans 3D, façonnage à l’atelier, livraison et installation.',
+      materials: 'Essences au choix (Iroko, Teck, Hêtre), quincaillerie inox', dimensions: 'Entièrement sur mesure',
+      weightKg: 60, priceGnf: 0, compareAtPriceGnf: null, mode: 'sur_devis', stockQty: 10, isUnique: 1,
+      keywords: ['etabli', 'sur mesure', 'devis', 'plan de travail', 'atelier', 'personnalise'],
+      featured: 1, img: '/assets/seed/etabli_atelier.svg', alt: 'Établi d’atelier sur mesure',
+    } as V2Product,
+    {
+      id: 'prd_fouta_gants', slug: 'gants-manutention-cuir-fleur', vendorId: 'usr_atelier_fouta',
+      categoryId: 'cat-epi', name: 'Paire de gants de manutention — cuir fleur',
+      description: 'Gants de manutention en cuir fleur renforcé paume et doigts, poignets élastiqués. Protection contre les échardres, arêtes de planches et poignées d’outils — taille unique ajustable, vendus à la paire.',
+      materials: 'Cuir fleur renforcé, poignet élastique', dimensions: 'Taille unique',
+      weightKg: 0.5, priceGnf: 28000, compareAtPriceGnf: null, mode: 'direct', stockQty: 80,
+      keywords: ['gants', 'epi', 'protection', 'manutention', 'cuir', 'securite'],
+      featured: 0, img: '/assets/seed/epi_gants.jpg', alt: 'Gants de manutention en cuir fleur',
+    },
+  ];
+  for (const p of products) {
+    await insertProduct.run(
+      p.id, p.slug, p.vendorId, p.categoryId, p.name, p.description, p.materials, p.dimensions,
+      p.weightKg, p.priceGnf, p.compareAtPriceGnf, p.mode, p.stockQty,
+      (p as V2Product & { isUnique?: number }).isUnique ?? 0,
+      JSON.stringify(p.keywords),
+      JSON.stringify({
+        pickupAvailable: true,
+        pickupAddress: emrodPickup,
+        estimatedDelay: p.mode === 'sur_devis' ? '3 à 5 semaines selon plan' : '48h à 72h (Conakry)',
+        zoneFees: {},
+      }),
+      p.featured, 120 + Math.floor(Math.random() * 90), now, now
+    );
+    await insertMedia.run(`${p.id}_m1`, p.id, 'image', p.img, null, p.alt, 0);
+  }
+
+  // 4. Profils vendeurs seedés re-thématisés (slug et identités préservés)
+  await db.prepare(
+    `UPDATE vendor_profiles SET shop_name = ?, description = ?, story = ?, custom_fields_json = ?
+     WHERE user_id = 'usr_emrod_official'`
+  ).run(
+    'EMROD SARL — Quincaillerie & Outillage',
+    'Quincaillerie & outillage pour les métiers du bois : outils électriques et à main, visserie, colles, finitions et EPI, sélectionnés, testés et livrés à Conakry et en région.',
+    'Installé sur la Corniche Nord au virage du lac Sonfonia Centre, le comptoir EMROD réunit une équipe de femmes artisanes d’élite qui teste chaque référence avant de la vendre. Menuisiers, ébénistes et bricoleurs y trouvent du premier mètre ruban au matériel professionnel, avec des conseils d’atelier.',
+    JSON.stringify({ specialty: 'Quincaillerie générale' })
+  );
+  await db.prepare(
+    `UPDATE vendor_profiles SET shop_name = ?, description = ?, story = ?, custom_fields_json = ?
+     WHERE user_id = 'usr_atelier_fouta'`
+  ).run(
+    'Comptoir Fouta — Quincaillerie',
+    'Comptoir partenaire du Fouta-Djalon : visserie, EPI et outillage sélectionnés pour les menuisiers et ébénistes de Conakry.',
+    'Installé à Dixinn Camayenne depuis 2019, le Comptoir Fouta approvisionne les ateliers de la capitale en fournitures fiables, engagé sur la traçabilité de ses produits.',
+    JSON.stringify({ specialty: 'Quincaillerie générale' })
+  );
+  await db.prepare(
+    `UPDATE vendor_profiles SET description = ?, story = ?, custom_fields_json = ?
+     WHERE user_id = 'usr_atelier_nimba'`
+  ).run(
+    'Atelier menuiserie-ébénisterie : rejoint EMROD pour proposer outillage spécialisé et façonnage sur mesure.',
+    'Fondé en 2022 à Ratoma, Atelier Nimba souhaite rejoindre la place de marché EMROD pour y distribuer son outillage spécialisé bois.',
+    JSON.stringify({ specialty: 'Menuiserie bois' })
+  );
+
+  // 5. Textes éditoriaux & légaux re-thématisés (uniquement si encore la copie mobilier d'origine)
+  const editorialRow = await db
+    .prepare(`SELECT value_json FROM platform_rules WHERE key = 'editorial_homepage'`)
+    .get() as { value_json: string } | undefined;
+  if (editorialRow && editorialRow.value_json.includes('Des meubles uniques')) {
+    await db.prepare(`UPDATE platform_rules SET value_json = ?, updated_at = ? WHERE key = 'editorial_homepage'`).run(
+      JSON.stringify({
+        announcementText: 'Livraison 48-72h à Conakry · Paiement sécurisé Djomy (Orange Money, MTN MoMo, Carte)',
+        heroTitle: 'Tout l’outillage du bois, livré à votre atelier.',
+        heroSubtitle:
+          'Outils électriques et à main, visserie, colles, finitions et équipements de protection, sélectionnés et testés pour les menuisiers, ébénistes et artisans de Guinée.',
+        heroCtaLabel: 'Explorer le catalogue',
+        featuredTitle: 'Les essentiels du mois',
+        featuredSubtitle: 'Une sélection d’outils et de fournitures plébiscités par nos artisans partenaires.',
+      }),
+      now
+    );
+  }
+
+  const legalRow = await db
+    .prepare(`SELECT value_json FROM platform_rules WHERE key = 'institutional_texts'`)
+    .get() as { value_json: string } | undefined;
+  if (legalRow && legalRow.value_json.includes('mobilier sur mesure')) {
+    try {
+      const legal = JSON.parse(legalRow.value_json) as Record<string, string>;
+      legal.mentions =
+        'EMROD SARL — Marketplace de la quincaillerie et de l’outillage pour les métiers du bois.\nSiège & Comptoir : T7, Corniche Nord, Virage du lac Sonfonia Centre (Carrefour Canal Plus), Conakry, République de Guinée.\nTéléphones : +224 623 88 59 59 / +224 621 08 41 46 · Courriels : contact@emroddf.com / direction@emroddf.com.\nHoraires d’ouverture : du lundi au samedi, de 8 h à 18 h.\n\nÉditeur : EMROD SARL, société immatriculée au RCCM de Conakry. Directeur de la publication : la Direction EMROD SARL.\nHébergement : serveurs de la plateforme EMROD (coordonnées communiquées sur demande motivée).\nPropriété intellectuelle : l’ensemble des fiches produits, visuels et descriptifs présentés sur la marketplace demeure la propriété de EMROD SARL et de ses vendeurs partenaires ; toute reproduction sans autorisation écrite est interdite.\nMédiation : en cas de différend, l’acheteur peut ouvrir un litige directement depuis sa page de suivi ; à défaut d’accord amiable sous 14 jours, le litige est arbitré par la Direction EMROD SARL conformément aux CGV.';
+      legal.cgv =
+        '1. Objet — Les présentes conditions générales régissent les ventes d’outillage, de quincaillerie, de fournitures et de pièces d’atelier conclues sur EMROD Marketplace entre les vendeurs partenaires et des acheteurs consommateurs ou professionnels.\n2. Commandes sans compte — Toute commande validée génère un lien de suivi personnel sécurisé valable 12 mois ; ce lien constitue la preuve d’achat et le canal exclusif de suivi, de messagerie et de litige.\n3. Prix — Les prix sont affichés en francs guinéens (GNF), toutes taxes comprises, hors frais de livraison calculés selon la zone et le poids. Le paiement s’effectue exclusivement via le portail certifié Djomy (Orange Money, MTN MoMo, Kulu, Soutra Money, PayCard, cartes bancaires, liens de paiement).\n4. Acompte et solde — Pour les commandes le permettant, un acompte (par défaut 30 %) peut être réglé en ligne, le solde étant encaissé à la livraison. Les commandes d’un montant élevé peuvent être réglées par virement bancaire selon les conditions affichées au checkout.\n5. Fabrication sur mesure — Les établis et pièces d’atelier sur devis suivent un parcours en 4 étapes (Choix des matériaux, Validation des plans, Façonnage & finitions, Livraison & installation). Le devis validé et réglé vaut contrat de fabrication ; les dimensions et essences validées ne peuvent plus être modifiées après lancement de la fabrication.\n6. Annulation — L’acheteur peut annuler sans frais tant que la commande n’a pas atteint le statut « Expédiée » ; les paiements effectués sont remboursés sur le même moyen de paiement via Djomy. Après expédition, seule la procédure de litige est ouverte.\n7. Livraison — Livraison assurée dans les zones desservies (Conakry et intérieur du pays selon tarifs affichés) aux délais estimés indiqués par zone. Les retards imputables au transport n’engagent pas la responsabilité du vendeur dès lors que l’acheteur en est informé via le suivi.\n8. Garantie — Les outils et fournitures bénéficient de la garantie légale de conformité. Les produits en bois massif peuvent présenter des variations naturelles de teinte et de veinage, qui ne constituent pas des défauts de conformité.\n9. Litiges — En cas de dommage, de non-conformité ou de retard anormal, l’acheteur ouvre un litige depuis son lien de suivi ; EMROD arbitre sous 14 jours et peut déclencher le remboursement via Djomy.\n10. Droit applicable — Les présentes CGV sont soumises au droit guinéen ; à défaut de résolution amiable, les tribunaux de Conakry sont compétents.';
+      await db.prepare(`UPDATE platform_rules SET value_json = ?, updated_at = ? WHERE key = 'institutional_texts'`).run(
+        JSON.stringify(legal),
+        now
+      );
+    } catch {
+      // ignore malformed legacy JSON
+    }
+  }
+
+  const regRow = await db
+    .prepare(`SELECT value_json FROM platform_rules WHERE key = 'registration_requirements'`)
+    .get() as { value_json: string } | undefined;
+  if (regRow && regRow.value_json.includes('Bois nobles (Chêne / Noyer / Iroko)')) {
+    try {
+      const reg = JSON.parse(regRow.value_json) as {
+        fields: Array<{ key: string; options?: string[] }>;
+        documents: unknown[];
+      };
+      for (const f of reg.fields ?? []) {
+        if (f.key === 'specialty') f.options = ['Menuiserie bois', 'Ébénisterie', 'Quincaillerie générale', 'Ferronnerie & métaux', 'Peinture & finitions', 'Vannerie & fibres'];
+      }
+      await db.prepare(`UPDATE platform_rules SET value_json = ?, updated_at = ? WHERE key = 'registration_requirements'`).run(
+        JSON.stringify(reg),
+        now
+      );
+    } catch {
+      // ignore malformed legacy JSON
+    }
+  }
+
+  await db.prepare(
+    `INSERT INTO platform_rules (key, value_json, updated_at) VALUES ('catalog_v2_migrated', ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = EXCLUDED.updated_at`
+  ).run(JSON.stringify({ at: now, note: 'Repositionnement quincaillerie & outils' }), now);
+  console.log('[db] Migration catalog v2 appliquée : catalogue outils & quincaillerie en place.');
+}
+
+const SCHEMA_VERSION = 2;
+
+/**
+ * Boot résilient : les connexions TLS longues vers Neon peuvent être coupées
+ * (ECONNRESET/ETIMEDOUT en cours de route, en dev comme en cold start
+ * serverless). Le pipeline étant intégralement idempotent, on le relance
+ * jusqu'à 3 fois avec backoff avant d'abandonner.
+ */
+const BOOT_RETRY_DELAYS_MS = [900, 2500, 5000];
 
 export async function initDatabase(): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await runInitPipeline();
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      const transient = code === 'ECONNRESET' || code === 'ETIMEDOUT' || code === 'ECONNREFUSED' || code === 'EPIPE';
+      if (attempt >= BOOT_RETRY_DELAYS_MS.length || !transient) throw err;
+      console.warn(
+        `[db] Connexion PostgreSQL interrompue (${code}), nouvelle tentative ${attempt + 1}/${BOOT_RETRY_DELAYS_MS.length} dans ${BOOT_RETRY_DELAYS_MS[attempt]} ms…`
+      );
+      await new Promise((resolve) => setTimeout(resolve, BOOT_RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
+async function runInitPipeline(): Promise<void> {
   const wantsPurge = process.env.PURGE_DEMO_DATA?.trim().toLowerCase() === 'true';
   let readyFlag: { value_json: string } | undefined;
   try {
@@ -1836,6 +2184,7 @@ export async function initDatabase(): Promise<void> {
   await initSchema();
   await seedDatabase();
   await ensureAdditionalMarketplaceData();
+  await migrateCatalogV2();
   await db
     .prepare(
       `INSERT INTO platform_rules (key, value_json, updated_at) VALUES ('schema_ready', ?, ?)

@@ -23,7 +23,7 @@ import { ProductCard } from '../components/ui/ProductCard';
 import { SkeletonGrid } from '../components/ui/SkeletonGrid';
 import { CertificationSeal } from '../components/ui/CertificationSeal';
 
-const POPULAR_PRODUCT_SEARCHES = ['Noyer', 'Chêne', 'Cuir pleine fleur', 'Bibliothèque', 'Sur mesure'];
+const POPULAR_PRODUCT_SEARCHES = ['Visseuse', 'Vis à bois', 'Colle à bois', 'Vernis', 'Établi'];
 const POPULAR_VENDOR_SEARCHES = ['EMROD', 'Fouta', 'Sonfonia', 'Dixinn', 'Vérifié'];
 
 export const CatalogPage: React.FC = () => {
@@ -110,7 +110,7 @@ export const CatalogPage: React.FC = () => {
   // Fetch products when in product mode (and metadata once)
   useEffect(() => {
     if (viewMode !== 'products') return;
-    document.title = 'Catalogue Mobilier sur Mesure — EMROD Marketplace';
+    document.title = 'Catalogue Outillage & Fournitures — EMROD Marketplace';
     setLoading(true);
 
     const qs = new URLSearchParams();
@@ -309,16 +309,16 @@ export const CatalogPage: React.FC = () => {
         <div className="mt-4 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--color-ink)]">
             {viewMode === 'products'
-              ? 'Créations de mobilier & pièces sur mesure'
-              : 'Ateliers, artisanes & vendeurs certifiés'}
+              ? 'Outils, visserie, colles & fournitures du bois'
+              : 'Boutiques, comptoirs & ateliers partenaires'}
           </h1>
 
           <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto lg:min-w-[460px]">
             <div className="relative flex-1">
               <label htmlFor="catalog-search" className="sr-only">
                 {viewMode === 'products'
-                  ? 'Rechercher un produit, une essence ou une dimension'
-                  : 'Rechercher un atelier par nom, commune ou spécialité'}
+                  ? 'Rechercher un outil, une fourniture ou une référence'
+                  : 'Rechercher une boutique par nom, commune ou spécialité'}
               </label>
               <Search
                 className="w-4 h-4 text-[var(--color-wood)] absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -334,8 +334,8 @@ export const CatalogPage: React.FC = () => {
                 }}
                 placeholder={
                   viewMode === 'products'
-                    ? 'Nom du meuble, essence de bois, style...'
-                    : 'Nom de l’atelier, commune, spécialité...'
+                    ? 'Perceuse, vis à bois, colle, vernis...'
+                    : 'Nom de la boutique, commune, spécialité...'
                 }
                 className="w-full pl-10 pr-4 py-2.5 rounded-[var(--radius-s)] border border-[var(--color-line)] bg-[var(--color-surface)] text-sm text-[var(--color-ink)] min-h-[44px]"
               />
@@ -553,12 +553,12 @@ export const CatalogPage: React.FC = () => {
                     className="w-full px-3 py-2 rounded-[var(--radius-s)] border border-[var(--color-line)] bg-[var(--color-surface)] text-sm"
                   >
                     <option value="all">Tous les matériaux</option>
-                    <option value="noyer">Noyer de Guinée</option>
-                    <option value="chene">Chêne massif</option>
-                    <option value="iroko">Bois d’iroko</option>
-                    <option value="cuir">Cuir pleine fleur</option>
-                    <option value="laiton">Laiton & Bronze</option>
-                    <option value="acier">Acier forgé</option>
+                    <option value="acier">Acier & métal</option>
+                    <option value="inox">Inox</option>
+                    <option value="bois">Bois massif</option>
+                    <option value="carbure">Carbure</option>
+                    <option value="polycarbonate">Polycarbonate</option>
+                    <option value="cuir">Cuir</option>
                   </select>
                 </div>
 
