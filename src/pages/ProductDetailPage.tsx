@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Star,
+  Store,
   Truck,
   X,
 } from 'lucide-react';
@@ -489,6 +490,58 @@ export const ProductDetailPage: React.FC<{ slug: string }> = ({ slug }) => {
                   publicDescription={b.publicDescription}
                 />
               ))}
+            </div>
+          </div>
+
+          {/* Carte boutique : identité vendeur + accès direct à sa vitrine */}
+          <div className="p-4 rounded-[var(--radius-m)] bg-[var(--color-cream)] border border-[var(--color-line)]">
+            <div className="flex items-center gap-3">
+              {product.vendor.logoUrl && (
+                <img
+                  src={product.vendor.logoUrl}
+                  alt={product.vendor.shopName}
+                  className="w-12 h-12 rounded-[var(--radius-s)] object-cover shrink-0 bg-[var(--color-surface)] border border-[var(--color-line)]"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] uppercase tracking-wide font-semibold text-[var(--color-wood)]">
+                  Vendu par
+                </p>
+                <p className="font-display text-base font-semibold text-[var(--color-ink)] truncate">
+                  {product.vendor.shopName}
+                </p>
+                <p className="text-xs text-[var(--color-wood)] truncate">
+                  {product.vendor.location}
+                  {product.vendor.responseTimeLabel ? ` · ${product.vendor.responseTimeLabel}` : ''}
+                </p>
+              </div>
+              {product.vendor.reviewCount > 0 && (
+                <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-ink)] shrink-0">
+                  <Star className="w-3.5 h-3.5 fill-[var(--color-gold)] text-[var(--color-gold)]" strokeWidth={1.5} />
+                  <span className="tabular-nums">{product.vendor.averageRating.toFixed(1)}</span>
+                </span>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-[var(--color-wood)]">
+              {product.vendor.publishedProductsCount} référence{product.vendor.publishedProductsCount > 1 ? 's' : ''}
+              {' · '}{product.vendor.completedSalesCount} vente{product.vendor.completedSalesCount > 1 ? 's' : ''} réalisée{product.vendor.completedSalesCount > 1 ? 's' : ''}
+            </p>
+            <div className="mt-3 flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(`/artisan/${product.vendor.slug}`)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[var(--radius-s)] bg-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold-deep)] hover:text-white text-sm font-semibold transition-colors min-h-[44px] flex-1"
+              >
+                <Store className="w-4 h-4" strokeWidth={1.5} />
+                <span>Voir la boutique</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/catalogue?vendor=${encodeURIComponent(product.vendor.slug)}`)}
+                className="inline-flex items-center justify-center px-4 py-2.5 rounded-[var(--radius-s)] border border-[var(--color-line)] text-[var(--color-ink)] hover:bg-[var(--color-surface)] text-sm font-medium transition-colors min-h-[44px] flex-1"
+              >
+                Toutes ses références
+              </button>
             </div>
           </div>
 

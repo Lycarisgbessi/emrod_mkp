@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, ShoppingBag, X } from 'lucide-react';
+import { Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCart } from '../../context/CartContext';
 import { useRouter } from '../../context/RouterContext';
+import { HeaderSearch } from './HeaderSearch';
 
 export const Header: React.FC = () => {
   const { pathname, navigate } = useRouter();
   const { totalItems, openCart, cartIconBounceKey } = useCart();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -27,7 +29,7 @@ export const Header: React.FC = () => {
   const navItems = [
     { label: 'Catalogue', href: '/catalogue', match: (p: string) => p.startsWith('/catalogue') || p.startsWith('/produit') },
     { label: 'Sur mesure', href: '/catalogue?mode=sur_devis', match: () => false },
-    { label: 'Artisans', href: '/artisan/emrod-sarl', match: (p: string) => p.startsWith('/artisan') || p.startsWith('/devenir-vendeur') },
+    { label: 'Boutiques', href: '/catalogue?view=vendors', match: (p: string) => p.startsWith('/artisan') || p.startsWith('/devenir-vendeur') },
     { label: 'Suivi', href: '/suivi', match: (p: string) => p.startsWith('/suivi') },
     { label: 'Espace Pro', href: '/vendeur', match: (p: string) => p.startsWith('/vendeur') || p.startsWith('/admin') },
   ];
@@ -73,8 +75,19 @@ export const Header: React.FC = () => {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action (Cart) + mobile drawer trigger */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Zone 2bis: Recherche persistante produits/boutiques (desktop) */}
+          <HeaderSearch />
+
+          {/* Zone 3: 1 primary action (Cart) + search & mobile drawer triggers */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Rechercher"
+              className="lg:hidden p-2.5 rounded-[var(--radius-s)] border border-[var(--color-line)] text-[var(--color-ink)] min-w-[44px] min-h-[44px] flex items-center justify-center"
+            >
+              <Search className="w-5 h-5" strokeWidth={1.5} />
+            </button>
             <motion.button
               key={cartIconBounceKey}
               initial={cartIconBounceKey > 0 ? { scale: 1.14 } : false}
@@ -180,6 +193,20 @@ export const Header: React.FC = () => {
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile search overlay (produits / boutiques) */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.2 }}
+          >
+            <HeaderSearch variant="overlay" onDone={() => setSearchOpen(false)} />
+          </motion.div>
         )}
       </AnimatePresence>
     </>
